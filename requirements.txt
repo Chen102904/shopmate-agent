@@ -1,9 +1,9 @@
 # ShopMate 依赖清单
 #
-# 原则：只列「代码里真正 import 的包」和「启动命令直接用到的工具」，
-# 不锁死小版本。理由和 diabetes 项目一致 —— 精确锁定某个小版本时，
-# 一旦目标环境（Docker 的 slim 镜像 / 云构建）没有对应的 wheel，
-# 构建会直接失败，而且报错难懂。
+# 原则：只列「代码里真正 import 的包」和「启动命令直接用到的工具」，尽量用版本范围
+# 而不是精确 pin —— 精确锁定某个小版本时，一旦目标环境（Docker 的 slim 镜像 /
+# 云构建）没有对应的 wheel，构建会直接失败，而且报错难懂。
+# 只有「测试或代码依赖某个 SDK 的具体行为」时才收窄区间，并在该行写明原因（见 openai）。
 #
 # 之前的版本是 pip freeze 全量导出（70 行），带来了两个问题：
 #   1. torch==2.15.0+cpu 这种 local version 只在 PyTorch 自己的源上有，
@@ -13,9 +13,14 @@
 
 # ---------- 运行时 ----------
 fastapi>=0.115
-uvicorn[standard]>=0.30
+# 不装 [standard] 扩展：它依赖 httptools / uvloop，在部分 Python 版本上
+# 没有预编译 wheel，会让 pip 直接失败。服务本身不需要这些扩展。
+uvicorn>=0.30
 pydantic>=2.7,<3
-openai>=1.40
+# openai 必须锁在 3.46.x：3.47 起改写了异常构造，测试里构造
+# APIConnectionError(request=None) 会抛 AttributeError（访问 request.headers），
+# 7 个降级/熔断用例会挂。升级 SDK 时要连带改 tests/test_llm_fallback.py 等。
+openai>=3.46,<3.47
 python-dotenv>=1.0
 numpy>=1.26
 
